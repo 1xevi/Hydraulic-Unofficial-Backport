@@ -1,0 +1,14 @@
+# Verified source defaults exported from block.defaultBlockState() in the live
+# NeoForge 21.1.264 / Minecraft 1.21.1 runtime (data version 3955).
+# Capture dump sha256: e1a81fe2fc2463f1b929341c2037efb1b439fb5e67445af17b0de9693fd826a4
+# Default state ids are aligned to the authoritative source dump below by exact
+# (block, properties) lookup; two visualworkbench ids were reordered between runs.
+sourceVersion=1.21.1
+dataVersion=3955
+loaderVersion=21.1.264
+blockCount=6901
+stateCount=507747
+defaultCount=6901
+sha1=cf044b3ff96d67b0b0db090a948525c170b49fca
+tableSha256=959192832ff4f873f197e375b80424e370867316ec9ed3fa6c9634101e0ad5d0
+dumpSha256=6d987992a1d78bfb76d8aac4e5e6bb66f37452f6971b6d6a0ee1bb60e5847c0b

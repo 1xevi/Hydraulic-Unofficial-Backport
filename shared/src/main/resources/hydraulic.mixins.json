@@ -4,17 +4,12 @@
   "package": "org.geysermc.hydraulic.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "minecraft.EntityInvoker",
-    "minecraft.ServerCommonPacketListenerImplMixin",
-    "minecraft.ServerWatchdogMixin",
-    "converter.VanillaPackProviderMixin",
     "creative.BlockStateSerializerMixin",
+    "geyser.ItemTranslatorMixin",
+    "geyser.MinecraftTypesMixin",
     "creative.MinecraftResourcePackReaderImplMixin",
     "creative.ModelSerializerMixin",
-    "geyser.ClientboundAddEntityPacketMixin",
-    "geyser.ItemTranslatorMixin",
-    "geyser.JavaAddEntityTranslatorMixin",
-    "geyser.MinecraftTypesMixin"
+    "converter.VanillaPackProviderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -1,0 +1,14 @@
+# Versioned, block-scoped allowlist for lossy source-only property projection.
+#
+# Format:
+#   version=<source version>
+#   <exact block identifier>=<property>[,<property>...]
+#
+# Only source-cosmetic properties may be listed. Structural properties (collision,
+# shape, interaction/redstone, fluid logging) and unknown properties are never
+# droppable. The allowlist is empty for vanilla 1.21.1; entries must be reviewed
+# when a modded source registry is introduced.
+#
+# Example:
+# minecraft:example_block=sporing,boiling
+version=1.21.1

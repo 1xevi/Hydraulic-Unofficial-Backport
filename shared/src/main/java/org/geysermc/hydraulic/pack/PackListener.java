@@ -40,8 +40,6 @@ public class PackListener {
     private static final Gson GSON = new Gson();
     private static final ExecutorService THREAD_POOL;
 
-    private static volatile boolean converting;
-
     private final HydraulicImpl hydraulic;
     private final PackManager manager;
 
@@ -64,21 +62,17 @@ public class PackListener {
         });
     }
 
-    public static boolean isConverting() {
-        return converting;
-    }
-
     @Subscribe(postOrder = PostOrder.LATE)
     public void onLoadResourcePacks(GeyserDefineResourcePacksEvent event) {
-        converting = true;
-        try {
-            loadResourcePacks(event);
-        } finally {
-            converting = false;
-        }
-    }
+        // Check if hydraulic has updated since the last pack conversion
+        // This is so we can regenerate packs on update in case the pack generation logic has changed
+        ModInfo hydraulicMod = this.hydraulic.mod(Constants.MOD_ID);
+        boolean hydraulicUpdated = checkNeedsConversion(hydraulicMod, this.hydraulic.modStorage(hydraulicMod).pack());
 
-    private void loadResourcePacks(GeyserDefineResourcePacksEvent event) {
+        if (hydraulicUpdated) {
+            LOGGER.info("Hydraulic has updated since the last pack conversion, regenerating all packs!");
+        }
+
         // Go over all mods and load the pack or mark them for conversion
         Map<String, Pair<ModInfo, Path>> packsToLoad = new HashMap<>();
         for (ModInfo mod : this.hydraulic.mods()) {
@@ -94,7 +88,7 @@ public class PackListener {
             ModStorage storage = this.hydraulic.modStorage(mod);
 
             Path packPath = storage.pack();
-            if (checkNeedsConversion(mod, packPath)) {
+            if (this.hydraulic.isDev() || hydraulicUpdated || checkNeedsConversion(mod, packPath)) {
                 packsToLoad.put(mod.id(), Pair.of(mod, packPath));
             } else {
                 // We don't need to convert the pack, just register it
@@ -133,7 +127,7 @@ public class PackListener {
 
     /**
      * Checks if the pack needs to be converted based on the generated UUID.
-     * This allows pack regeneration if the mod file or Hydraulic has changed.
+     * This allows pack regeneration if the mod file has changed.
      *
      * @param mod The mod to check.
      * @param packPath The path to the pack.
@@ -152,7 +146,7 @@ public class PackListener {
             return true;
         }
 
-        String modUUID = PackUtil.getPackUUID(mod).toString();
+        String modUUID = PackUtil.getModUUID(mod.roots()).toString();
 
         return !modUUID.equals(packUUID);
     }

@@ -14,9 +14,6 @@ config = "hydraulic.mixins.json"
 [[mixins]]
 config = "hydraulic-neoforge.mixins.json"
 
-[[mixins]]
-config = "hydraulic-optional.mixins.json"
-
 [[dependencies.hydraulic]]
     modId="neoforge"
     type="required"

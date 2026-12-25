@@ -1,0 +1,32 @@
+{
+  "canonicalReference": "26.3",
+  "sourceVersion": "1.21.1",
+  "allowlist": {"accepted": true, "errors": []},
+  "counts": {"OFFICIAL_EXACT": 26678, "OFFICIAL_RECOVERED": 0, "OFFICIAL_RENAMED": 6, "OFFICIAL_LOSSY": 0, "VANILLA_EXTENSION": 0, "CUSTOM": 0},
+  "total": 26684,
+  "canonicalIdsClaimed": 26684,
+  "allocated": {"count": 0, "firstId": null, "lastId": null},
+  "droppedProperties": {},
+  "aliases": [],
+  "degradations": [],
+  "samples": {
+    "OFFICIAL_EXACT": [
+      {"sourceId": 0, "source": "minecraft:air[]", "origin": "OFFICIAL_EXACT", "method": "EXACT", "targetBlock": "minecraft:air", "assignedId": 0, "sourceProperties": {}, "javaProperties": {}, "droppedProperties": {}},
+      {"sourceId": 1, "source": "minecraft:stone[]", "origin": "OFFICIAL_EXACT", "method": "EXACT", "targetBlock": "minecraft:stone", "assignedId": 1, "sourceProperties": {}, "javaProperties": {}, "droppedProperties": {}},
+      {"sourceId": 2, "source": "minecraft:granite[]", "origin": "OFFICIAL_EXACT", "method": "EXACT", "targetBlock": "minecraft:granite", "assignedId": 2, "sourceProperties": {}, "javaProperties": {}, "droppedProperties": {}},
+      {"sourceId": 3, "source": "minecraft:polished_granite[]", "origin": "OFFICIAL_EXACT", "method": "EXACT", "targetBlock": "minecraft:polished_granite", "assignedId": 3, "sourceProperties": {}, "javaProperties": {}, "droppedProperties": {}},
+      {"sourceId": 4, "source": "minecraft:diorite[]", "origin": "OFFICIAL_EXACT", "method": "EXACT", "targetBlock": "minecraft:diorite", "assignedId": 4, "sourceProperties": {}, "javaProperties": {}, "droppedProperties": {}}
+    ],
+    "OFFICIAL_RECOVERED": [],
+    "OFFICIAL_RENAMED": [
+      {"sourceId": 6773, "source": "minecraft:chain[axis=x,waterlogged=true]", "origin": "OFFICIAL_RENAMED", "method": "RENAME_EXACT", "targetBlock": "minecraft:iron_chain", "assignedId": 9980, "sourceProperties": {"axis": "x", "waterlogged": "true"}, "javaProperties": {"axis": "x", "waterlogged": "true"}, "droppedProperties": {}},
+      {"sourceId": 6774, "source": "minecraft:chain[axis=x,waterlogged=false]", "origin": "OFFICIAL_RENAMED", "method": "RENAME_EXACT", "targetBlock": "minecraft:iron_chain", "assignedId": 9981, "sourceProperties": {"axis": "x", "waterlogged": "false"}, "javaProperties": {"axis": "x", "waterlogged": "false"}, "droppedProperties": {}},
+      {"sourceId": 6775, "source": "minecraft:chain[axis=y,waterlogged=true]", "origin": "OFFICIAL_RENAMED", "method": "RENAME_EXACT", "targetBlock": "minecraft:iron_chain", "assignedId": 9982, "sourceProperties": {"axis": "y", "waterlogged": "true"}, "javaProperties": {"axis": "y", "waterlogged": "true"}, "droppedProperties": {}},
+      {"sourceId": 6776, "source": "minecraft:chain[axis=y,waterlogged=false]", "origin": "OFFICIAL_RENAMED", "method": "RENAME_EXACT", "targetBlock": "minecraft:iron_chain", "assignedId": 9983, "sourceProperties": {"axis": "y", "waterlogged": "false"}, "javaProperties": {"axis": "y", "waterlogged": "false"}, "droppedProperties": {}},
+      {"sourceId": 6777, "source": "minecraft:chain[axis=z,waterlogged=true]", "origin": "OFFICIAL_RENAMED", "method": "RENAME_EXACT", "targetBlock": "minecraft:iron_chain", "assignedId": 9984, "sourceProperties": {"axis": "z", "waterlogged": "true"}, "javaProperties": {"axis": "z", "waterlogged": "true"}, "droppedProperties": {}}
+    ],
+    "OFFICIAL_LOSSY": [],
+    "VANILLA_EXTENSION": [],
+    "CUSTOM": []
+  }
+}

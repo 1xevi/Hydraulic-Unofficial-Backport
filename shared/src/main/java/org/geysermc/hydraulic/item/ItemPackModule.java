@@ -16,7 +16,6 @@ import org.geysermc.geyser.api.item.custom.v2.NonVanillaCustomItemDefinition;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserBlockPlacer;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserChargeable;
 import org.geysermc.geyser.api.item.custom.v2.component.geyser.GeyserItemDataComponents;
-import org.geysermc.geyser.api.util.Unit;
 import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.TexturePackModule;
@@ -24,7 +23,6 @@ import org.geysermc.hydraulic.pack.context.PackEventContext;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.hydraulic.pack.context.PackPreProcessContext;
 import org.geysermc.hydraulic.component.ComponentConverter;
-import org.geysermc.hydraulic.entity.vanilla.VanillaModels;
 import org.geysermc.hydraulic.util.HydraulicKey;
 import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.hydraulic.util.PackUtil;
@@ -36,13 +34,11 @@ import team.unnamed.creative.ResourcePack;
 import team.unnamed.creative.item.*;
 import team.unnamed.creative.item.tint.ConstantTintSource;
 import team.unnamed.creative.item.tint.GrassTintSource;
-import team.unnamed.creative.item.tint.TintSource;
 import team.unnamed.creative.model.Model;
 import team.unnamed.creative.model.ModelTexture;
 import team.unnamed.creative.texture.Texture;
 
 import java.awt.image.BufferedImage;
-import java.io.IOException;
 import java.util.*;
 
 @AutoService(PackModule.class)
@@ -50,8 +46,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private final Set<Identifier> itemsWith2dIcon = new LinkedHashSet<>();
     private final Set<Identifier> handheldItems = new LinkedHashSet<>();
     private final Map<String, String> itemBuiltinTexture = new HashMap<>();
-    private final Map<String, List<Integer>> itemTints = new HashMap<>();
-    private final Set<String> bakedIcons = new HashSet<>();
+    private final Map<Identifier, Integer> itemTints = new HashMap<>();
     private BufferedImage grassColormap;
 
     public ItemPackModule() {
@@ -63,24 +58,26 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
 
     private void handleModel(@NotNull PackPreProcessContext<ItemPackModule> context, ItemModel itemModel, Identifier itemLocation) {
         if (itemModel instanceof ReferenceItemModel referenceModel) {
+            // Bedrock can't tint item icons, so the tint is baked into the texture instead
+            if (!referenceModel.tints().isEmpty()) {
+                switch (referenceModel.tints().getFirst()) {
+                    case ConstantTintSource constantTint -> itemTints.put(itemLocation, constantTint.tint());
+                    case GrassTintSource grassTint -> {
+                        Integer grassColor = grassColor(context, grassTint.temperature(), grassTint.downfall());
+                        if (grassColor != null) {
+                            itemTints.put(itemLocation, grassColor);
+                        }
+                    }
+                    default -> {
+                    }
+                }
+            }
+
             Key modelKey = referenceModel.model();
             Model model = context.modelProvider().model(modelKey);
             if (model == null) {
                 context.logger().debug("Could not resolve model {} for item {}", modelKey, itemLocation);
                 return;
-            }
-
-            // Bedrock icons can't be tinted, so constant and grass tints are baked into the icon instead.
-            List<Integer> tints = new ArrayList<>();
-            for (TintSource tint : referenceModel.tints()) {
-                tints.add(switch (tint) {
-                    case ConstantTintSource constant -> constant.tint() & 0xFFFFFF;
-                    case GrassTintSource grass -> grassColor(context, grass.temperature(), grass.downfall());
-                    default -> null;
-                });
-            }
-            if (tints.stream().anyMatch(Objects::nonNull)) {
-                this.itemTints.put(itemLocation.toString(), tints);
             }
 
             // Build the list of all parents in the model chain
@@ -159,10 +156,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
 
             Key layer0 = layers.getFirst().key();
 
-            boolean vanilla = layer0 != null && layer0.namespace().equals(Key.MINECRAFT_NAMESPACE);
-            if ((vanilla || this.itemTints.containsKey(itemLocation.toString())) && canBake(layers)) {
-                this.bakedIcons.add(itemLocation.toString());
-            } else if (vanilla) {
+            if (layer0 != null && layer0.namespace().equals(Key.MINECRAFT_NAMESPACE)) {
                 itemBuiltinTexture.put(itemLocation.toString(), PackUtil.getTextureName(layer0.toString()));
             }
         }
@@ -200,56 +194,23 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                 continue;
             }
 
-            if (this.bakedIcons.contains(itemLocation.toString())) {
-                byte[] icon = bake(assets, layers, this.itemTints.getOrDefault(itemLocation.toString(), List.of()));
-                if (icon != null) {
-                    String path = "textures/items/" + context.mod().id() + "/baked/" + itemLocation.getPath();
-                    bedrockPack.addExtraFile(icon, path + ".png");
-                    bedrockPack.addItemTexture(itemLocation.toString(), path);
-                    continue;
-                }
-                context.logger().warn("Could not bake the icon of {}", itemLocation);
-            }
-
             ModelTexture layer0 = layers.getFirst();
             String outputLoc = getOutputFromModel(context, layer0.key()); // TODO: sort this out, layer0.key() can be null, but the method we use doesn't want that
 
-            bedrockPack.addItemTexture(itemLocation.toString(), outputLoc.replace(".png", ""));
-        }
-    }
-
-    // Every vanilla layer must be one Hydraulic ships, as vanilla textures aren't in the mod's pack.
-    private static boolean canBake(@NotNull List<ModelTexture> layers) {
-        for (ModelTexture layer : layers) {
-            Key key = layer.key();
-            if (key == null || key.namespace().equals(Key.MINECRAFT_NAMESPACE) && VanillaModels.texture(key.value()) == null) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    @Nullable
-    private static byte[] bake(@NotNull ResourcePack assets, @NotNull List<ModelTexture> layers, @NotNull List<Integer> tints) {
-        List<byte[]> images = new ArrayList<>(layers.size());
-        for (ModelTexture layer : layers) {
-            Key key = layer.key();
-            byte[] image = null;
-            if (key != null && key.namespace().equals(Key.MINECRAFT_NAMESPACE)) {
-                image = VanillaModels.texture(key.value());
-            } else if (key != null) {
-                Texture texture = assets.texture(Key.key(key.namespace(), key.value().endsWith(".png") ? key.value() : key.value() + ".png"));
-                try {
-                    image = texture == null ? null : texture.data().toByteArray();
-                } catch (IOException ignored) {
+            // Bake the constant tint into the texture
+            Integer tint = itemTints.get(itemLocation);
+            if (tint != null) {
+                Texture texture = assets.texture(Key.key(layer0.key().namespace(), layer0.key().value() + ".png"));
+                BufferedImage image = texture == null ? null : ImageUtil.read(texture.data());
+                byte[] tintedPng = image == null ? null : ImageUtil.toPng(ImageUtil.tint(image, tint));
+                if (tintedPng != null) {
+                    outputLoc = outputLoc.replace(".png", "_carried.png");
+                    bedrockPack.addExtraFile(tintedPng, outputLoc);
                 }
             }
-            if (image == null) {
-                return null;
-            }
-            images.add(image);
+
+            bedrockPack.addItemTexture(itemLocation.toString(), outputLoc.replace(".png", ""));
         }
-        return ItemIcons.bake(images, tints);
     }
 
     @Override
@@ -283,7 +244,7 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
 
                 // Add the icon if it should have an icon
                 boolean is2d = itemsWith2dIcon.contains(itemLocation);
-                if (is2d || this.bakedIcons.contains(itemLocation.toString())) {
+                if (is2d) {
                     customItemOptions.icon(itemLocation.toString());
                 }
 
@@ -339,11 +300,6 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                     );
 
                     CreativeMappings.setupBlock(block, customItemOptions);
-                }
-
-                // Spawn eggs can spawn multiple if this isnt set
-                if (item instanceof SpawnEggItem) {
-                    customItemDefinition.component(GeyserItemDataComponents.ENTITY_PLACER, Unit.INSTANCE);
                 }
 
                 // Put the song name onto a second line of the name like Bedrock does

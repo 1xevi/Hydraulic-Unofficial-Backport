@@ -4,8 +4,7 @@
   "package": "org.geysermc.hydraulic.neoforge.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
-    "NetworkRegistryMixin",
-    "ServerEntityMixin"
+    "NetworkRegistryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

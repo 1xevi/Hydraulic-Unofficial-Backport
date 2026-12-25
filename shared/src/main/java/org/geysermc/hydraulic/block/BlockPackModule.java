@@ -1,12 +1,10 @@
 package org.geysermc.hydraulic.block;
 
 import com.google.auto.service.AutoService;
-import com.google.gson.JsonObject;
 import net.kyori.adventure.key.Key;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.DefaultedRegistry;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.StringRepresentable;
@@ -14,11 +12,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.block.state.properties.Property;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -50,7 +48,6 @@ import org.geysermc.hydraulic.util.ImageUtil;
 import org.geysermc.hydraulic.util.PackUtil;
 import org.geysermc.hydraulic.util.SingletonBlockGetter;
 import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
-import org.geysermc.pack.bedrock.resource.Sounds;
 import org.geysermc.pack.converter.type.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -68,7 +65,6 @@ import team.unnamed.creative.model.ModelTextures;
 import team.unnamed.creative.texture.Texture;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -82,18 +78,11 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private static final String STATE_CONDITION = "query.block_property('%s') == %s";
     // TODO: Use destructible_by_mining false for unbreakable blocks once Geyser's API supports it
     private static final float UNBREAKABLE_DESTROY_TIME = 1_000_000f;
-    // Render methods without backface culling
-    private static final Set<String> DOUBLE_SIDED_RENDER_METHODS = Set.of("double_sided", "alpha_test", "alpha_test_to_opaque");
 
     private final Map<String, StateDefinition> blockStates = new HashMap<>();
     private final Set<String> emptyModels = new HashSet<>();
     private final Set<String> bakedModels = new HashSet<>();
     private final Map<String, String> renderMethods = new HashMap<>();
-    // Culling rule identifier -> culling rules
-    private final Map<String, CullingRule> cullingRules = new HashMap<>();
-    // Geometry -> culling rule identifier
-    private final Map<Key, String> geometryCulling = new HashMap<>();
-    private final TextureVariations textureVariations = new TextureVariations();
 
     public BlockPackModule() {
         this.listenOn(GeyserDefineCustomBlocksEvent.class, this::onDefineCustomBlocks);
@@ -105,15 +94,9 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
     private void preProcess(@NotNull PackPreProcessContext<BlockPackModule> context) {
         // Track which block textures use transparency, used to pick the render method
         Map<String, ImageUtil.Transparency> textureTransparency = new HashMap<>();
-        // Non-animated block textures this mod adds to the terrain atlas, which texture variations can point at
-        Set<String> atlasTextures = new HashSet<>();
         for (Texture texture : context.assets(ResourcePack::textures)) {
             if (!texture.key().value().startsWith("block/")) {
                 continue;
-            }
-
-            if (!texture.hasMetadata() || texture.meta().meta(AnimationMeta.class) == null) {
-                atlasTextures.add(texture.key().toString().replace(".png", ""));
             }
 
             ImageUtil.Transparency transparency = ImageUtil.transparency(texture.data());
@@ -150,8 +133,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         for (Block block : blocks) {
             Identifier blockLocation = registry.getKey(block);
             Map<BlockState, Model> stateModels = new HashMap<>();
-            Map<Key, Key> geometryCullingKeys = new HashMap<>(); // Geometry -> culling key
-            Map<Key, Model> cullingModels = new HashMap<>(); // Culling key -> model
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 ModelDefinition definition = getModel(context, blockLocation, state);
                 if (definition == null) {
@@ -168,8 +149,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     storage.materials().addMaterial(key.toString(), createMaterial(stitchedModel));
                 }
 
-                this.textureVariations.collect(context, state, definition, storage.materials(), atlasTextures);
-
                 // Skip unit cube models
                 if (isUnitCube(model.parent())) {
                     continue;
@@ -179,58 +158,20 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                 // Track which uvlocked variants get baked geometry (generated in CustomModelConverter)
                 Variant variant = definition.variant();
-                Model geometryModel = stitchedModel;
-                Key geometryKey = key;
-
-                // Models inheriting the same elements share culling rules
-                Key cullingKey = definition.elementsSource(context.modelProvider());
                 if (UvLockBaker.needsBaking(variant) && UvLockBaker.canBake(stitchedModel)) {
-                    geometryKey = UvLockBaker.bakedKey(key, variant.x(), variant.y());
-                    cullingKey = UvLockBaker.bakedKey(cullingKey, variant.x(), variant.y());
-                    bakedModels.add(geometryKey.toString());
-
-                    Model bakedModel = UvLockBaker.bake(stitchedModel, variant.x(), variant.y());
-                    if (bakedModel != null) {
-                        geometryModel = bakedModel;
-                    }
+                    bakedModels.add(UvLockBaker.bakedKey(key, variant.x(), variant.y()).toString());
                 }
 
                 // Check if the model is empty
-                if (stitchedModel.elements().isEmpty()) {
-                    emptyModels.add(key.toString());
+                if (!stitchedModel.elements().isEmpty()) {
                     continue;
                 }
 
-                geometryCullingKeys.put(geometryKey, cullingKey);
-                cullingModels.put(cullingKey, geometryModel);
+                emptyModels.add(key.toString());
             }
 
             // Bedrock needs every material instance of a block to share one render method, so pick it across all states
-            String renderMethod = getRenderMethod(block, stateModels, storage.materials(), textureTransparency);
-            renderMethods.put(blockLocation.toString(), renderMethod);
-
-            // Without backface culling, faces against neighbours show through the block
-            if (!DOUBLE_SIDED_RENDER_METHODS.contains(renderMethod)) {
-                continue;
-            }
-
-            boolean leaves = block instanceof LeavesBlock;
-            for (Map.Entry<Key, Key> entry : geometryCullingKeys.entrySet()) {
-                String cullingId = CullingRules.identifier(entry.getValue());
-
-                // Already in the Hydraulic pack
-                boolean vanillaLeaves = leaves && entry.getValue().equals(CullingRules.VANILLA_LEAVES_MODEL);
-                if (!vanillaLeaves && !cullingRules.containsKey(cullingId)) {
-                    JsonObject rules = CullingRules.create(cullingId, cullingModels.get(entry.getValue()), leaves);
-                    if (rules == null) {
-                        continue;
-                    }
-
-                    cullingRules.put(cullingId, new CullingRule(context.mod().id(), rules));
-                }
-
-                geometryCulling.put(entry.getKey(), cullingId);
-            }
+            renderMethods.put(blockLocation.toString(), getRenderMethod(block, stateModels, storage.materials(), textureTransparency));
         }
 
         storage.save();
@@ -240,7 +181,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
      * Creates the material (resolved textures and tints) for a stitched model.
      */
     @NotNull
-    static Materials.Material createMaterial(@NotNull Model stitchedModel) {
+    private static Materials.Material createMaterial(@NotNull Model stitchedModel) {
         Map<String, String> textures = new HashMap<>();
         Map<String, ModelTexture> modelTextures = getTextures(stitchedModel.textures());
         for (Map.Entry<String, ModelTexture> entry : modelTextures.entrySet()) {
@@ -275,23 +216,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         ResourcePack assets = context.javaResourcePack();
         BedrockResourcePack bedrockPack = context.bedrockResourcePack();
 
-        BlockSounds sounds = BlockSounds.of(context.registryValues(BuiltInRegistries.BLOCK));
-        sounds.blocks().forEach(bedrockPack::addBlock);
-        Sounds blockSounds = sounds.sounds();
-        if (blockSounds != null && bedrockPack.sounds() != null) {
-            bedrockPack.sounds().blockSounds(blockSounds.blockSounds());
-            bedrockPack.sounds().interactiveSounds(blockSounds.interactiveSounds());
-        } else if (blockSounds != null) {
-            bedrockPack.sounds(blockSounds);
-        }
-
         for (Texture texture : assets.textures()) {
             Key key = texture.key();
             String value = key.value();
 
             if (value.startsWith("block/")) {
-                String outputLoc = PackUtil.blockTextureLocation(context.mod().id(), key);
-                String id = PackUtil.blockTextureId(key);
+                String cleanPath = value.replace("block/", "").replace(".png", "");
+
+                String outputLoc = String.format(Constants.BEDROCK_TEXTURE_LOCATION, "blocks/" + context.mod().id() + "/" + cleanPath).replace(".png", "");
+                String id = key.namespace() + ":" + cleanPath;
                 bedrockPack.addBlockTexture(id, outputLoc);
 
                 // If the texture is animated, add it to the flipbook textures
@@ -303,17 +236,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                 }
             }
         }
-
-        for (Map.Entry<String, CullingRule> entry : cullingRules.entrySet()) {
-            if (!entry.getValue().modId().equals(context.mod().id())) {
-                continue;
-            }
-
-            bedrockPack.addExtraFile(entry.getValue().rules(), CullingRules.path(entry.getKey()));
-        }
-
-        // Blocks with weighted variants that only differ in textures pick one per position
-        this.textureVariations.addTo(context.mod().id(), bedrockPack);
     }
 
     @Override
@@ -400,7 +322,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     // Fluids have no block model, so use the shared geometry for the fluid height
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(GeoUtil.fluidGeometry(state.getValue(LiquidBlock.LEVEL)))
-                            .culling(CullingRules.FLUID)
                             .build());
                 } else if (!isUnitCube(model.parent())) {
                     String namespace = geometryKey.namespace();
@@ -419,13 +340,6 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
                     componentsBuilder.geometry(GeometryComponent.builder()
                             .identifier(geoName)
-                            .culling(geometryCulling.get(geometryKey))
-                            .build());
-                } else if (Arrays.stream(Direction.values()).allMatch(direction -> state.skipRendering(state, direction))) {
-                    // Java hides every face against the same block (e.g. glass), which needs a culling rule full_block ignores
-                    componentsBuilder.geometry(GeometryComponent.builder()
-                            .identifier(GeoUtil.CUBE_GEOMETRY)
-                            .culling(CullingRules.CUBE)
                             .build());
                 } else {
                     componentsBuilder.geometry(GeometryComponent.builder()
@@ -460,14 +374,18 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                     // Add a default texture, can be replaced by the below (I think)
                     Map.Entry<String, String> firstEntry = material.textures().entrySet().iterator().next();
 
-                    componentsBuilder.materialInstance("*", createMaterialInstance(state, firstEntry.getKey(), firstEntry.getValue(), renderMethod, model, material.tinted(firstEntry.getKey()) ? tintMethod : null));
+                    String name = PackUtil.getTextureName(firstEntry.getValue());
+
+                    componentsBuilder.materialInstance("*", createMaterialInstance(name, renderMethod, model, material.tinted(firstEntry.getKey()) ? tintMethod : null));
 
                     Map<String, String> faceMapping = getFaceMapping(model.parent());
                     if (!faceMapping.isEmpty()) {
                         for (Map.Entry<String, String> face : faceMapping.entrySet()) {
                             if (!material.textures().containsKey(face.getValue())) continue;
 
-                            componentsBuilder.materialInstance(face.getKey(), createMaterialInstance(state, face.getValue(), material.textures().get(face.getValue()), renderMethod, model, material.tinted(face.getValue()) ? tintMethod : null));
+                            String textureName = PackUtil.getTextureName(material.textures().get(face.getValue()));
+
+                            componentsBuilder.materialInstance(face.getKey(), createMaterialInstance(textureName, renderMethod, model, material.tinted(face.getValue()) ? tintMethod : null));
                         }
                     } else {
                         for (Map.Entry<String, String> entry : material.textures().entrySet()) {
@@ -478,11 +396,11 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                                 materialKey = "*";
                             }
 
-                            componentsBuilder.materialInstance(materialKey, createMaterialInstance(state, entry.getKey(), entry.getValue(), renderMethod, model, material.tinted(entry.getKey()) ? tintMethod : null));
+                            componentsBuilder.materialInstance(materialKey, createMaterialInstance(PackUtil.getTextureName(entry.getValue()), renderMethod, model, material.tinted(entry.getKey()) ? tintMethod : null));
                         }
                     }
                 } else {
-                    componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(key.toString()), renderMethod, model, null, false));
+                    componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(key.toString()), renderMethod, model, null));
                     context.logger().warn("Could not find material for block {}", key);
                 }
 
@@ -559,7 +477,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
                         .javaId(Block.getId(state))
                         .blockHardness(block.defaultDestroyTime()) // TODO: Check
                         .canBreakWithHand(!state.requiresCorrectToolForDrops())
-                        .waterlogged(!fluid && state.getFluidState().is(Fluids.WATER))
+                        .waterlogged(state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED))
                         .stateGroupId(blockId)
                         .pistonBehavior(pistonBehavior.name());
 
@@ -598,7 +516,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         }
 
         // Try and match the state
-        // TODO Handle multiple multipart matches since we only take the first match
+        // TODO Handle multiple variants since we only take the first match
         //      Will likely need to generate more geometry files and then alter bone visibility for each part
         if (multiVariant == null) {
             for (Selector selector : packState.multipart()) {
@@ -668,15 +586,15 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
 
         // We have a match! Now we need to find the model
         if (multiVariant != null && !multiVariant.variants().isEmpty()) {
-            // Geometry and rotation come from the first variant, see TextureVariations for the rest
-            Variant variant = multiVariant.variants().getFirst();
+            // TODO: Handle multiple variants?
+            Variant variant = multiVariant.variants().get(0);
             Key modelKey = variant.model();
 
             Model model = definition.modelProvider().model(modelKey);
             if (model == null) {
                 context.logger().warn("Missing model {} for block {}", modelKey, blockLocation);
             } else {
-                return new ModelDefinition(model, multiVariant.variants());
+                return new ModelDefinition(model, variant);
             }
         }
 
@@ -778,29 +696,18 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         String flow = still.endsWith("_still") ? still.substring(0, still.length() - 6) + "_flow" : still;
 
         String stillName = PackUtil.getTextureName(still);
-        componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(flow), renderMethod, model, null, false));
-        componentsBuilder.materialInstance("up", createMaterialInstance(stillName, renderMethod, model, null, false));
-        componentsBuilder.materialInstance("down", createMaterialInstance(stillName, renderMethod, model, null, false));
+        componentsBuilder.materialInstance("*", createMaterialInstance(PackUtil.getTextureName(flow), renderMethod, model, null));
+        componentsBuilder.materialInstance("up", createMaterialInstance(stillName, renderMethod, model, null));
+        componentsBuilder.materialInstance("down", createMaterialInstance(stillName, renderMethod, model, null));
     }
 
-    /**
-     * Creates the material instance for a texture slot of a block state, using its texture variations if it has any.
-     */
-    private MaterialInstance createMaterialInstance(@NotNull BlockState state, @NotNull String slot, @NotNull String texture,
-                                                    @NotNull String renderMethod, @NotNull Model model, @Nullable String tintMethod) {
-        String variationsId = this.textureVariations.variationsId(state, slot);
-        return createMaterialInstance(variationsId != null ? variationsId : PackUtil.getTextureName(texture), renderMethod, model, tintMethod, variationsId != null);
-    }
-
-    private static MaterialInstance createMaterialInstance(@NotNull String texture, @NotNull String renderMethod, @NotNull Model model, @Nullable String tintMethod, boolean textureVariation) {
+    private static MaterialInstance createMaterialInstance(@NotNull String texture, @NotNull String renderMethod, @NotNull Model model, @Nullable String tintMethod) {
         return MaterialInstance.builder()
                 .texture(texture)
                 .renderMethod(renderMethod)
                 .faceDimming(true)
                 .ambientOcclusionExponent(model.ambientOcclusion() ? 1.0f : 0.0f)
                 .tintMethod(tintMethod)
-                // Without this the client always uses the first texture of a variations entry
-                .textureVariation(textureVariation)
                 .build();
     }
 
@@ -908,8 +815,8 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
      * @param shape the Java world-space shape
      * @param rotX the variant X rotation in degrees
      * @param rotY the variant Y rotation in degrees
-     * @param selection whether this is a selection box. Selection boxes must stay within the block, while
-     *                  collision boxes can go up to 1.5 blocks tall (e.g. walls).
+     * @param selection whether this is a selection box. Selection boxes need the X axis mirrored and must
+     *                  stay within the block, while collision boxes can go up to 1.5 blocks tall (e.g. walls)
      * @return the box component
      */
     private static BoxComponent createBoxComponent(VoxelShape shape, int rotX, int rotY, boolean selection) {
@@ -947,7 +854,7 @@ public class BlockPackModule extends PackModule<BlockPackModule> {
         maxZ = MathUtils.clamp(maxZ, 0, 1);
 
         return new BoxComponent(
-                16 * (1 - maxX) - 8,
+                16 * (selection ? 1 - maxX : minX) - 8,
                 16 * minY,
                 16 * minZ - 8,
                 16 * (maxX - minX),

@@ -27,14 +27,6 @@ public class GeoUtil {
 
     public static final String EMPTY_GEOMETRY = sharedName(EMPTY_KEY);
 
-    // Referenced by the fluid culling rules
-    public static final String FLUID_BONE = "fluid";
-
-    private static final String CUBE_KEY = "cube";
-
-    public static final String CUBE_GEOMETRY = sharedName(CUBE_KEY);
-    public static final String CUBE_BONE = "cube";
-
     /**
      * Get the geometry name for a fluid level
      *
@@ -48,12 +40,10 @@ public class GeoUtil {
 
     public static void addSharedGeometries(@NotNull BedrockResourcePack pack) {
         addShared(pack, EMPTY_KEY, GeoUtil::empty);
-        addShared(pack, CUBE_KEY, name -> cube(name, CUBE_BONE, SCALE, 1));
 
         for (int level = 0; level <= 8; level++) {
             float height = fluidHeight(level);
-            // Fluid textures are twice the size, so the sides only use half of them
-            addShared(pack, fluidKey(level), name -> cube(name, FLUID_BONE, height, 0.5f));
+            addShared(pack, fluidKey(level), name -> fluid(name, height));
         }
     }
 
@@ -78,15 +68,13 @@ public class GeoUtil {
     }
 
     /**
-     * Create a model entity with a single cube
+     * Create a fluid model entity
      *
      * @param geoName the name of the geometry
-     * @param boneName the name of the bone holding the cube
-     * @param height the height of the cube in pixels
-     * @param sideUvScale the scale of the side UVs
+     * @param height the height of the fluid in pixels
      * @return the created model entity
      */
-    private static ModelEntity cube(String geoName, String boneName, float height, float sideUvScale) {
+    private static ModelEntity fluid(String geoName, float height) {
         ModelEntity modelEntity = empty(geoName);
 
         Cubes cube = new Cubes();
@@ -94,8 +82,8 @@ public class GeoUtil {
         cube.size(new float[] { SCALE, height, SCALE });
 
         Uv uv = new Uv();
-        float[] sideUv = new float[] { 0, (SCALE - height) * sideUvScale };
-        float[] sideSize = new float[] { SCALE * sideUvScale, height * sideUvScale };
+        float[] sideUv = new float[] { 0, (SCALE - height) / 2f };
+        float[] sideSize = new float[] { SCALE / 2f, height / 2f };
 
         North north = new North();
         north.uv(sideUv);
@@ -130,7 +118,7 @@ public class GeoUtil {
         cube.uv(uv);
 
         Bones bone = new Bones();
-        bone.name(boneName);
+        bone.name("fluid");
         bone.pivot(new float[] { 0, 0, 0 });
         bone.cubes(List.of(cube));
 

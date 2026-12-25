@@ -1,6 +1,5 @@
 package org.geysermc.hydraulic.item;
 
-import net.minecraft.tags.BlockItemTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
@@ -39,14 +38,14 @@ public class CreativeMappings {
 
             put(new CreativeMappingTarget(
                 List.of(),
-                List.of(BlockItemTags.FENCE_GATES.item()),
+                List.of(ItemTags.FENCE_GATES),
                 List.of(FenceGateBlock.class),
                 List.of(BlockTags.FENCE_GATES)
             ), new CreativeMapping(ItemGroup.FENCE_GATES, CreativeCategory.CONSTRUCTION));
 
             put(new CreativeMappingTarget(
                 List.of(),
-                List.of(BlockItemTags.PLANKS.item()),
+                List.of(ItemTags.PLANKS),
                 List.of(),
                 List.of(BlockTags.PLANKS)
             ), new CreativeMapping(ItemGroup.PLANKS, CreativeCategory.CONSTRUCTION));
@@ -74,7 +73,7 @@ public class CreativeMappings {
 
             put(new CreativeMappingTarget(
                 List.of(),
-                List.of(BlockItemTags.WALLS.item()),
+                List.of(ItemTags.WALLS),
                 List.of(WallBlock.class),
                 List.of(BlockTags.WALLS)
             ), new CreativeMapping(ItemGroup.WALLS, CreativeCategory.CONSTRUCTION));
@@ -97,14 +96,14 @@ public class CreativeMappings {
 
             put(new CreativeMappingTarget(
                 List.of(),
-                List.of(BlockItemTags.LEAVES.item()),
+                List.of(ItemTags.LEAVES),
                 List.of(LeavesBlock.class),
                 List.of(BlockTags.LEAVES)
             ), new CreativeMapping(ItemGroup.LEAVES, CreativeCategory.NATURE));
 
             put(new CreativeMappingTarget(
                 List.of(),
-                List.of(BlockItemTags.LOGS.item()),
+                List.of(ItemTags.LOGS),
                 List.of(),
                 List.of(BlockTags.LOGS)
             ), new CreativeMapping(ItemGroup.LOGS, CreativeCategory.NATURE));
@@ -126,7 +125,7 @@ public class CreativeMappings {
 
             put(new CreativeMappingTarget(
                 List.of(),
-                List.of(BlockItemTags.SAPLINGS.item()),
+                List.of(ItemTags.SAPLINGS),
                 List.of(SaplingBlock.class),
                 List.of()
             ), new CreativeMapping(ItemGroup.SAPLINGS, CreativeCategory.NATURE));
