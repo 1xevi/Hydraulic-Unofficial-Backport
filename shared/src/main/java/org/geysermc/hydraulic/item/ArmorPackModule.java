@@ -3,9 +3,8 @@ package org.geysermc.hydraulic.item;
 import com.google.auto.service.AutoService;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ArmorItem;
-import net.minecraft.world.item.equipment.ArmorType;
-import org.geysermc.hydraulic.ext.ArmorItemExt;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.context.PackPostProcessContext;
 import org.geysermc.pack.bedrock.resource.attachables.Attachable;
@@ -58,7 +57,7 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
         for (ArmorItem armorItem : armorItems) {
             ResourceLocation armorItemLocation = BuiltInRegistries.ITEM.getKey(armorItem);
 
-            ResourceLocation armorTextureLocation = ((ArmorItemExt) armorItem).material().assetId().location();
+            ResourceLocation armorTextureLocation = ResourceLocation.parse(armorItem.getMaterial().getRegisteredName());
 
             Attachables armorAttachable = new Attachables();
             armorAttachable.formatVersion("1.10.0");
@@ -80,17 +79,17 @@ public class ArmorPackModule extends PackModule<ArmorPackModule> {
 
             description.textures(new HashMap<>() {
                 {
-                    put("default", String.format(BEDROCK_ARMOR_TEXTURE_LOCATION, context.mod().id(), armorTextureLocation.getPath(), (((ArmorItemExt) armorItem).type() == ArmorType.LEGGINGS ? 2 : 1)));
+                    put("default", String.format(BEDROCK_ARMOR_TEXTURE_LOCATION, context.mod().id(), armorTextureLocation.getPath(), (armorItem.getEquipmentSlot() == EquipmentSlot.LEGS ? 2 : 1)));
                     put("enchanted", "textures/misc/enchanted_actor_glint");
                 }
             });
 
             String geometryType = "";
-            switch (((ArmorItemExt) armorItem).type()) {
-                case ArmorType.HELMET -> geometryType = "helmet";
-                case ArmorType.CHESTPLATE -> geometryType = "chestplate";
-                case ArmorType.LEGGINGS -> geometryType = "leggings";
-                case ArmorType.BOOTS -> geometryType = "boots";
+            switch (armorItem.getEquipmentSlot()) {
+                case HEAD -> geometryType = "helmet";
+                case CHEST -> geometryType = "chestplate";
+                case LEGS -> geometryType = "leggings";
+                case FEET -> geometryType = "boots";
             }
 
             final String finalGeometryType = geometryType;

@@ -3,8 +3,8 @@ plugins {
 }
 
 val platforms = setOf(
-    projects.fabric,
-    //projects.neoforge,
+    //projects.fabric,
+    projects.neoforge,
     projects.shared
 ).map { it.dependencyProject }
 

@@ -98,9 +98,8 @@ public class PackContext<T extends PackModule<T>> {
         } else {
             locations = List.of();
         }
-        return Lists.transform(locations, (k) -> {
-            return registry.get(k).get().value();
-        });
+        // 1.21.1: Registry#get(ResourceLocation) returns the value directly
+        return Lists.transform(locations, (k) -> (V) registry.get(k));
     }
 }
 

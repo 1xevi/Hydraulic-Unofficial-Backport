@@ -72,7 +72,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 
-@AutoService(PackModule.class)
+// 1.21.1 backport: intentionally NOT registered as a PackModule service.
+// This module registers Geyser block-state overrides keyed by the server's raw
+// (source) state ids. On the 1.21.1 / Geyser 2.4.4 baseline those ids are not
+// yet normalized into Geyser's id space (Phase 2C/2E), so registering them now
+// would produce wrong blocks or silent air. Re-enable once the verified mapping
+// is integrated.
+//@AutoService(PackModule.class)
 public class BlockPackModule extends ConvertablePackModule<BlockPackModule, ModelConversionData> {
     private static final String STATE_CONDITION = "query.block_property('%s') == %s";
 
@@ -394,7 +400,7 @@ public class BlockPackModule extends ConvertablePackModule<BlockPackModule, Mode
 
                 // TODO Work out if we need to prefix with _item so we can remove InventoryUtilsMixin
                 try {
-                    ItemStack pickItem = state.getCloneItemStack(HydraulicImpl.instance().server().overworld(), BlockPos.ZERO, true);
+                    ItemStack pickItem = block.getCloneItemStack(HydraulicImpl.instance().server().overworld(), BlockPos.ZERO, state);
                     String itemId = BuiltInRegistries.ITEM.getKey(pickItem.getItem()).toString();
 
                     // If the method is annotated with `@Environment(EnvType.CLIENT)` then we get air back, so lets ignore that

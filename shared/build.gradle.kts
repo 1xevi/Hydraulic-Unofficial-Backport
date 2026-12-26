@@ -1,6 +1,6 @@
 architectury {
-    //common("neoforge", "fabric")
-    common("fabric")
+    // 1.21.1 backport: NeoForge only
+    common("neoforge")
 }
 
 dependencies {

@@ -44,6 +44,9 @@ public class PackListener {
             Math.max(1, Runtime.getRuntime().availableProcessors() * 3 / 8),
             new ThreadFactoryBuilder()
                 .setNameFormat(Constants.MOD_NAME + " Conversion Thread #%d")
+                // Idle pool threads must not keep the JVM alive after the server stops
+                // (upstream later fixed this with a server-stop shutdown hook).
+                .setDaemon(true)
                 .setUncaughtExceptionHandler((thread, throwable) -> LOGGER.error("Uncaught exception in thread {}", thread.getName(), throwable))
                 .build()
         );

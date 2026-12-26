@@ -18,11 +18,12 @@ import net.minecraft.world.item.PickaxeItem;
 import net.minecraft.world.item.ShearsItem;
 import net.minecraft.world.item.ShovelItem;
 import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TieredItem;
+import net.minecraft.world.item.Tiers;
 import net.minecraft.world.level.block.Block;
 import org.geysermc.geyser.api.event.lifecycle.GeyserDefineCustomItemsEvent;
 import org.geysermc.geyser.api.item.custom.NonVanillaCustomItemData;
 import org.geysermc.geyser.api.util.CreativeCategory;
-import org.geysermc.hydraulic.ext.ArmorItemExt;
 import org.geysermc.hydraulic.pack.PackLogListener;
 import org.geysermc.hydraulic.pack.PackModule;
 import org.geysermc.hydraulic.pack.TexturePackModule;
@@ -177,22 +178,21 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             CreativeMappings.setup(item, customItemBuilder);
 
             if (item instanceof ArmorItem armorItem) {
-                customItemBuilder.protectionValue(((ArmorItemExt) armorItem).protection());
-                switch (armorItem.components().get(DataComponents.EQUIPPABLE).slot()) {
+                customItemBuilder.protectionValue(armorItem.getDefense());
+                switch (armorItem.getEquipmentSlot()) {
                     case HEAD -> customItemBuilder.armorType("helmet").creativeGroup("itemGroup.name.helmet");
                     case CHEST -> customItemBuilder.armorType("chestplate").creativeGroup("itemGroup.name.chestplate");
                     case LEGS -> customItemBuilder.armorType("leggings").creativeGroup("itemGroup.name.leggings");
                     case FEET -> customItemBuilder.armorType("boots").creativeGroup("itemGroup.name.boots");
                 }
-            } else if (item.components().has(DataComponents.TOOL)) {
+            } else if (item instanceof TieredItem tieredItem) {
                 customItemBuilder.displayHandheld(true); // So we hold the tool right
 
                 // TODO Support custom tiers
                 customItemBuilder.toolTier("DIAMOND");
-                // TODO Find new way to do tiers
-//                if (tieredItem.getTier() instanceof Tiers) {
-//                    customItemBuilder.toolTier(tieredItem.getTier().toString());
-//                }
+                if (tieredItem.getTier() instanceof Tiers) {
+                    customItemBuilder.toolTier(tieredItem.getTier().toString());
+                }
 
                 if (item instanceof PickaxeItem) {
                     customItemBuilder.toolType("pickaxe");
@@ -213,10 +213,12 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             } else if (item instanceof BlockItem) {
                 // Set the block_placer component to the correct block
                 // This fixes animations sometimes not showing
-                customItemBuilder.block(itemLocation.toString());
+                // 1.21.1 backport: disabled while BlockPackModule is not registered, otherwise
+                // block_placer would reference a Bedrock custom block that does not exist.
+                //customItemBuilder.block(itemLocation.toString());
 
-                Optional<Holder.Reference<Block>> block = BuiltInRegistries.BLOCK.get(itemLocation);
-                CreativeMappings.setupBlock(block.get().value(), customItemBuilder);
+                Block block = BuiltInRegistries.BLOCK.get(itemLocation);
+                CreativeMappings.setupBlock(block, customItemBuilder);
             }
 
             event.register(customItemBuilder.build());

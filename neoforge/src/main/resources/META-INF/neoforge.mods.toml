@@ -1,6 +1,7 @@
 modLoader="javafml"
 loaderVersion="[1,)"
 license="MIT"
+
 [[mods]]
 modId="hydraulic"
 version="${version}"
@@ -8,17 +9,27 @@ displayName="Hydraulic"
 logoFile="hydraulic.png"
 authors="GeyserMC"
 description='''${description}'''
+
 [[mixins]]
 config = "hydraulic.mixins.json"
+
 [[dependencies.hydraulic]]
     modId="neoforge"
     type="required"
-    versionRange="[20.4.48-beta,)"
+    versionRange="[21.1.0,21.2)"
     ordering="NONE"
     side="BOTH"
+
+# Geyser must be constructed first: Hydraulic talks to GeyserApi during its own setup.
+[[dependencies.hydraulic]]
+    modId="geyser_neoforge"
+    type="required"
+    ordering="AFTER"
+    side="BOTH"
+
 [[dependencies.hydraulic]]
     modId="minecraft"
     type="required"
-    versionRange="[1.20,1.21)"
+    versionRange="[1.21.1,1.21.2)"
     ordering="NONE"
     side="BOTH"

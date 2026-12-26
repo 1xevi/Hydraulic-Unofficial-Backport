@@ -73,5 +73,6 @@ pluginManagement {
 rootProject.name = "hydraulic-parent"
 
 include(":shared")
-include(":fabric")
-//include(":neoforge")
+// 1.21.1 backport: NeoForge only. Fabric is out of scope for the first milestone.
+//include(":fabric")
+include(":neoforge")
