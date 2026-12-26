@@ -5,6 +5,10 @@ import org.geysermc.pack.converter.PackageHandler;
 import org.geysermc.pack.converter.util.LogListener;
 import org.jetbrains.annotations.NotNull;
 
+import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -88,12 +92,16 @@ public class PackPackager implements PackageHandler {
             for (Map.Entry<String, Path> entry : files.entrySet()) {
                 String name = renames.getOrDefault(entry.getKey(), entry.getKey());
                 zip.putNextEntry(new ZipEntry(name));
+                byte[] firstFrame;
                 if (!quotedReplacements.isEmpty() && name.endsWith(".json")) {
                     String json = Files.readString(entry.getValue(), StandardCharsets.UTF_8);
                     for (Map.Entry<String, String> replacement : quotedReplacements.entrySet()) {
                         json = json.replace(replacement.getKey(), replacement.getValue());
                     }
                     zip.write(json.getBytes(StandardCharsets.UTF_8));
+                } else if (entry.getKey().startsWith("textures/items/") && entry.getKey().endsWith(".png")
+                        && (firstFrame = firstAnimationFrame(entry.getValue())) != null) {
+                    zip.write(firstFrame);
                 } else {
                     Files.copy(entry.getValue(), zip);
                 }
@@ -103,6 +111,36 @@ public class PackPackager implements PackageHandler {
     }
 
     private static final int MAX_PATH_LENGTH = 80;
+
+    /**
+     * Java animated textures are vertical strips of square frames (e.g. 32x1920 = 60 frames).
+     * Bedrock item icons cannot animate, so the whole strip gets squashed into one item square.
+     * Returns the top (first) frame as PNG bytes, or null if the image is not a frame strip.
+     */
+    private static byte[] firstAnimationFrame(@NotNull Path file) {
+        try {
+            BufferedImage image = ImageIO.read(file.toFile());
+            if (image == null) {
+                return null;
+            }
+            int width = image.getWidth();
+            int height = image.getHeight();
+            if (width <= 0 || height <= width || height % width != 0) {
+                return null;
+            }
+            BufferedImage frame = new BufferedImage(width, width, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = frame.createGraphics();
+            graphics.drawImage(image.getSubimage(0, 0, width, width), 0, 0, null);
+            graphics.dispose();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            if (!ImageIO.write(frame, "png", out)) {
+                return null;
+            }
+            return out.toByteArray();
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
 
     private static String stripExtension(String path) {
         int dot = path.lastIndexOf('.');

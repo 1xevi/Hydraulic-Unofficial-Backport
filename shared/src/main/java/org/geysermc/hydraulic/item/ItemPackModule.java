@@ -35,6 +35,7 @@ import org.geysermc.pack.bedrock.resource.BedrockResourcePack;
 import org.geysermc.pack.converter.converter.model.ModelStitcher;
 import org.jetbrains.annotations.NotNull;
 import team.unnamed.creative.ResourcePack;
+import team.unnamed.creative.model.ItemTransform;
 import team.unnamed.creative.model.Model;
 import team.unnamed.creative.model.ModelTexture;
 
@@ -44,6 +45,7 @@ import java.util.*;
 public class ItemPackModule extends TexturePackModule<ItemPackModule> {
     private final List<String> itemsWith2dIcon = new ArrayList<>();
     private final Map<String, String> itemBuiltinTexture = new HashMap<>();
+    private final Set<String> itemsHandheld = new HashSet<>();
 
     public ItemPackModule() {
         this.listenOn(GeyserDefineCustomItemsEvent.class, this::onDefineCustomItems);
@@ -70,6 +72,10 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
                 continue;
             }
 
+            if (isHandheldModel(context, baseModel)) {
+                itemsHandheld.add(itemLocation.toString());
+            }
+
             Model model = new ModelStitcher(context.modelProvider(), baseModel, packLogListener).stitch();
             if (model == null || model.textures() == null) {
                 continue;
@@ -87,6 +93,40 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             }
         }
     }
+
+    /**
+     * Java decides how an item is held from its model: anything inheriting from
+     * {@code item/handheld} (or overriding the third-person transform the same way, with the
+     * item turned 90 degrees on Y) is held like a tool. Modded weapons often use their own
+     * templates or are not {@link TieredItem}s, so check the model chain instead of the class.
+     */
+    private static boolean isHandheldModel(@NotNull PackPreProcessContext<ItemPackModule> context, @NotNull Model model) {
+        Set<Key> visited = new HashSet<>();
+        Model current = model;
+        while (current != null && visited.add(current.key())) {
+            if (current.key().namespace().equals(Key.MINECRAFT_NAMESPACE) && HANDHELD_PARENTS.contains(current.key().value())) {
+                return true;
+            }
+
+            // The nearest model that defines a third-person transform wins, like on Java
+            ItemTransform transform = current.display() == null ? null : current.display().get(ItemTransform.Type.THIRDPERSON_RIGHTHAND);
+            if (transform != null) {
+                return Math.abs(Math.abs(transform.rotation().y()) - 90) < 1;
+            }
+
+            Key parent = current.parent();
+            if (parent == null) {
+                return false;
+            }
+            if (parent.namespace().equals(Key.MINECRAFT_NAMESPACE) && HANDHELD_PARENTS.contains(parent.value())) {
+                return true;
+            }
+            current = context.modelProvider().model(parent);
+        }
+        return false;
+    }
+
+    private static final Set<String> HANDHELD_PARENTS = Set.of("item/handheld", "item/handheld_rod", "item/handheld_mace");
 
     private void postProcess(@NotNull PackPostProcessContext<ItemPackModule> context) {
         ResourcePack assets = context.javaResourcePack();
@@ -176,6 +216,10 @@ public class ItemPackModule extends TexturePackModule<ItemPackModule> {
             }
 
             CreativeMappings.setup(item, customItemBuilder);
+
+            if (itemsHandheld.contains(itemLocation.toString())) {
+                customItemBuilder.displayHandheld(true);
+            }
 
             if (item instanceof ArmorItem armorItem) {
                 customItemBuilder.protectionValue(armorItem.getDefense());

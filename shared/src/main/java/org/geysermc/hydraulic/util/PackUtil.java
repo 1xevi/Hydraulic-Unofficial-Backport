@@ -54,7 +54,7 @@ public class PackUtil {
     }
 
     /** 2 = 1.21.1 backport: plural texture folders in item/terrain texture refs, short long paths. */
-    private static final int PACK_FORMAT_VERSION = 2;
+    private static final int PACK_FORMAT_VERSION = 3;
 
     public static UUID getModUUID(Collection<Path> modRoots) {
         final HashingOutputStream hos = new HashingOutputStream(Hashing.murmur3_128(), OutputStream.nullOutputStream());
