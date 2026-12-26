@@ -6,8 +6,15 @@ import org.geysermc.pack.converter.util.LogListener;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -48,18 +55,66 @@ public class PackPackager implements PackageHandler {
             Files.createDirectories(outputPath.getParent());
         }
 
-        try (Stream<Path> walker = Files.walk(sourceDir);
-             ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(outputPath))) {
-            for (Path file : (Iterable<Path>) walker.filter(Files::isRegularFile).sorted()::iterator) {
+        Map<String, Path> files = new TreeMap<>();
+        try (Stream<Path> walker = Files.walk(sourceDir)) {
+            for (Path file : (Iterable<Path>) walker.filter(Files::isRegularFile)::iterator) {
                 StringBuilder name = new StringBuilder();
                 for (Path part : sourceDir.relativize(file)) {
                     if (!name.isEmpty()) name.append('/');
                     name.append(part);
                 }
-                zip.putNextEntry(new ZipEntry(name.toString()));
-                Files.copy(file, zip);
+                files.put(name.toString(), file);
+            }
+        }
+
+        // Bedrock clients can fail to load files whose path inside the pack is 80 characters or
+        // longer (Geyser warns about this). Move long texture paths to a short, stable name and
+        // rewrite every JSON reference to them (references are written with and without ".png").
+        Map<String, String> renames = new LinkedHashMap<>();
+        for (String name : files.keySet()) {
+            if (name.length() >= MAX_PATH_LENGTH && name.startsWith("textures/")) {
+                int dot = name.lastIndexOf('.');
+                String extension = dot > name.lastIndexOf('/') ? name.substring(dot) : "";
+                renames.put(name, "textures/hydraulic_long/" + shortHash(name) + extension);
+            }
+        }
+        Map<String, String> quotedReplacements = new LinkedHashMap<>();
+        for (Map.Entry<String, String> rename : renames.entrySet()) {
+            quotedReplacements.put('"' + rename.getKey() + '"', '"' + rename.getValue() + '"');
+            quotedReplacements.put('"' + stripExtension(rename.getKey()) + '"', '"' + stripExtension(rename.getValue()) + '"');
+        }
+
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(outputPath))) {
+            for (Map.Entry<String, Path> entry : files.entrySet()) {
+                String name = renames.getOrDefault(entry.getKey(), entry.getKey());
+                zip.putNextEntry(new ZipEntry(name));
+                if (!quotedReplacements.isEmpty() && name.endsWith(".json")) {
+                    String json = Files.readString(entry.getValue(), StandardCharsets.UTF_8);
+                    for (Map.Entry<String, String> replacement : quotedReplacements.entrySet()) {
+                        json = json.replace(replacement.getKey(), replacement.getValue());
+                    }
+                    zip.write(json.getBytes(StandardCharsets.UTF_8));
+                } else {
+                    Files.copy(entry.getValue(), zip);
+                }
                 zip.closeEntry();
             }
+        }
+    }
+
+    private static final int MAX_PATH_LENGTH = 80;
+
+    private static String stripExtension(String path) {
+        int dot = path.lastIndexOf('.');
+        return dot > path.lastIndexOf('/') ? path.substring(0, dot) : path;
+    }
+
+    private static String shortHash(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-1").digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 8);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 }

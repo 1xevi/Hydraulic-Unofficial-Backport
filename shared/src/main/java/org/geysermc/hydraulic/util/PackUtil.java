@@ -53,8 +53,18 @@ public class PackUtil {
         return modelName.replace("block/", "").replace("item/", "");
     }
 
+    /** 2 = 1.21.1 backport: plural texture folders in item/terrain texture refs, short long paths. */
+    private static final int PACK_FORMAT_VERSION = 2;
+
     public static UUID getModUUID(Collection<Path> modRoots) {
         final HashingOutputStream hos = new HashingOutputStream(Hashing.murmur3_128(), OutputStream.nullOutputStream());
+        // Bump PACK_FORMAT_VERSION whenever conversion output changes. The pack UUID changes with it,
+        // so servers reconvert cached packs and Bedrock clients drop their cached copy.
+        try {
+            hos.write(("hydraulic-pack-format:" + PACK_FORMAT_VERSION).getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
         try (Stream<Path> stream = modRoots.parallelStream()) {
             stream.flatMap(IOUtil.uncheckFunction(Files::walk)).sorted().forEachOrdered(p -> {
                 try {
