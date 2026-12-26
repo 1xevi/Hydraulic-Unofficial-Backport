@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Packs the pack into a zip file unless its empty.
@@ -30,6 +32,34 @@ public class PackPackager implements PackageHandler {
             return;
         }
 
-        PackageHandler.ZIP.pack(converter, path, outputPath, logger);
+        zip(path, outputPath);
+    }
+
+    /**
+     * Replaces {@link PackageHandler#ZIP}. pack-converter 3.2.1 builds zip entry names with
+     * {@code File.separator}, so on a Windows host every entry is written as
+     * {@code textures\item\...}. The zip format requires '/', and Bedrock clients resolve
+     * {@code textures/item/...} from item_texture.json, so those packs render with missing
+     * textures. Always use '/' regardless of host OS.
+     */
+    private static void zip(@NotNull Path sourceDir, @NotNull Path outputPath) throws IOException {
+        Files.deleteIfExists(outputPath);
+        if (outputPath.getParent() != null) {
+            Files.createDirectories(outputPath.getParent());
+        }
+
+        try (Stream<Path> walker = Files.walk(sourceDir);
+             ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(outputPath))) {
+            for (Path file : (Iterable<Path>) walker.filter(Files::isRegularFile).sorted()::iterator) {
+                StringBuilder name = new StringBuilder();
+                for (Path part : sourceDir.relativize(file)) {
+                    if (!name.isEmpty()) name.append('/');
+                    name.append(part);
+                }
+                zip.putNextEntry(new ZipEntry(name.toString()));
+                Files.copy(file, zip);
+                zip.closeEntry();
+            }
+        }
     }
 }

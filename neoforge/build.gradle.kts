@@ -39,6 +39,8 @@ dependencies {
     common(project(":shared", configuration = "namedElements")) { isTransitive = false }
     neoForge(libs.neoforge)
     compileOnly(libs.geyser.api)
+    // NeoForge 21.1 ships MixinExtras at runtime; only needed to compile NetworkRegistryMixin
+    compileOnly(libs.mixinextras)
 
     shadow(project(path = ":shared", configuration = "transformProductionNeoForge")) { isTransitive = false }
 
